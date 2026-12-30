@@ -1,0 +1,28 @@
+name: deploy
+on:
+  push:
+    branches: [main]
+  # 镜像同步不一定触发 push 事件，用定时兜底
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch: {}
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 有更新才构建部署（幂等）
+        run: |
+          TARGET=${{ gitea.sha }}
+          CURRENT=$(kubectl get deploy hello-k3d -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null | cut -d: -f2 || echo "")
+          if [ "$CURRENT" = "$TARGET" ]; then
+            echo "已是最新版本 $TARGET，跳过"
+            exit 0
+          fi
+          echo "从 $CURRENT 更新到 $TARGET"
+          docker build -t hello-k3d:$TARGET .
+          k3d image import hello-k3d:$TARGET -c k3d-learn
+          kubectl set image deployment/hello-k3d hello-k3d=hello-k3d:$TARGET
+          kubectl rollout status deployment/hello-k3d --timeout=180s

@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello-k3d
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: hello-k3d
+  template:
+    metadata:
+      labels:
+        app: hello-k3d
+    spec:
+      containers:
+      - name: hello-k3d
+        image: hello-k3d:v1
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 80
+        resources:
+          requests: { cpu: 50m, memory: 32Mi }
+          limits:   { cpu: 200m, memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-k3d
+spec:
+  type: NodePort
+  selector:
+    app: hello-k3d
+  ports:
+  - port: 80
+    targetPort: 80
